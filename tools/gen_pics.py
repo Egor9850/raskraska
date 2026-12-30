@@ -91,7 +91,7 @@ PICS = [
  ("chef", S, H, "1boy, young cook, white chef uniform, kitchen, frying pan, smile, solo"),
  ("umbrella", P, H, "1girl, raincoat, transparent umbrella, rain, city street, puddles, solo"),
  ("archer", P, H, "1girl, elf archer, green cloak, bow, forest, long sleeves, solo"),
- ("reindeer", S, A, "reindeer with red scarf, animal focus, snow forest, garland lights"),
+ ("reindeer", S, A, "solo, one cute reindeer standing, full body, side view, red scarf, animal focus, snowy field, fir trees, stars"),
  ("gingerbread", S, A, "gingerbread house, candy canes, icing, snow, food focus"),
  ("sleigh", W, A, "santa sleigh with gifts flying over snowy village at night, reindeer, moon"),
  ("fireworks", P, A, "scenery, fireworks over snowy town square, christmas tree, night"),

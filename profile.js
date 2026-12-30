@@ -100,4 +100,7 @@ function pickAva() { sheet(el('h2', { textContent: 'Картинка профи�
 
 /* ---------- запуск ---------- */
 history.replaceState({ id: 'home' }, ''); setTab('cat'); initProfile(); navigator.storage?.persist?.().catch(() => {});
-if ('serviceWorker' in navigator) { if (location.search.includes('nosw')) navigator.serviceWorker.getRegistrations().then(l => l.forEach(r => r.scope.startsWith(location.origin + '/') && r.unregister())); else navigator.serviceWorker.register('sw.js').catch(() => {}); }
+if ('serviceWorker' in navigator) { if (location.search.includes('nosw')) navigator.serviceWorker.getRegistrations().then(l => l.forEach(r => r.scope.startsWith(location.origin + '/') && r.unregister())); else {
+  const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && cur === 'home' && $('#sheet').hidden) location.reload(); });   // вышла новая версия
+} }
