@@ -18,10 +18,14 @@
 <body>
 <main id="home" class="scr">
   <header><h1 id="logo" aria-label="Разукрашка"></h1><button class="ib" id="bTheme" aria-label="Светлая или тёмная тема"></button></header>
-  <button id="bUp"><span class="upi"></span><span><b>Своя картинка</b><small>Выбери фото, перетащи файл или вставь Ctrl+V</small></span></button>
-  <input type="file" id="file" accept="image/*" hidden>
-  <section id="mine" hidden><h2>Мои раскраски</h2><div class="grid" id="mineG"></div></section>
-  <section><h2>Готовые картинки</h2><div class="chips" id="cats"></div><div class="grid" id="picsG"></div></section>
+  <div id="tCat">
+    <div class="tops"><button id="bUp"><span class="upi"></span><span><b>Своя картинка</b><small>Выбери фото, перетащи файл или вставь Ctrl+V</small></span></button><button id="day"></button></div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div class="fnd"><input id="find" type="search" placeholder="Найти картинку" aria-label="Найти картинку" autocomplete="off"><button id="bHide" class="btn" aria-pressed="false">Скрыть раскрашенные</button></div>
+    <div class="chips" id="cats"></div><div id="picsG"></div>
+  </div>
+  <div id="tMine" hidden><h2>Мои раскраски</h2><p id="mineE" class="empty">Здесь появятся начатые и готовые раскраски. Выбери картинку в каталоге или загрузи свою.</p><div class="grid" id="mineG"></div></div>
+  <div id="tProf" hidden></div>
 </main>
 
 <main id="setup" class="scr" hidden>
@@ -30,7 +34,9 @@
     <div id="pvBox"><canvas id="pv" aria-label="Как будет выглядеть раскраска"></canvas><div id="pvLoad"><i></i></div></div>
     <div class="opts">
       <h2>Вид</h2>
-      <div class="seg" id="modes"><button data-m="rg">Обычная</button><button data-m="px">По квадратикам</button></div>
+      <div class="kinds" id="modes"></div>
+      <h2>Стиль</h2>
+      <div class="styles" id="styles"></div>
       <h2>Сложность</h2>
       <div class="lv" id="levels"></div>
       <label class="rng"><span>Цвета <b id="vC"></b></span><input type="range" id="rC" min="4" max="60"></label>
@@ -44,13 +50,15 @@
 <main id="paint" hidden>
   <div class="bar"><button class="ib" data-back aria-label="Назад"></button><div id="prog"><i></i><span></span></div><button class="ib" id="bEye" aria-label="Показать готовую картинку, пока держишь"></button></div>
   <div id="stage"><canvas id="cv"></canvas>
-    <div id="tools"><button class="ib" id="bHint" aria-label="Найти, где осталось"></button><button class="ib" id="bBrush" aria-label="Широкая кисть"></button><button class="ib" id="bFit" aria-label="Показать целиком"></button></div>
+    <div id="tools"><button class="ib" id="bHint" aria-label="Найти, где осталось"></button><button class="ib" id="bWand" aria-label="Палочка: закрасить всю краску"></button><button class="ib" id="bTex" aria-label="Чем красить"></button><button class="ib" id="bBrush" aria-label="Широкая кисть"></button><button class="ib" id="bFit" aria-label="Показать целиком"></button></div>
   </div>
   <div id="pal" role="listbox" aria-label="Краски"></div>
 </main>
 
+<nav id="nav" aria-label="Разделы"></nav>
+<div id="news" role="status"></div>
 <div id="sheet" hidden><div class="card" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
-<script src="engine.js"></script><script src="pics.js"></script><script src="app.js"></script>
+<script src="engine.js"></script><script src="pics.js"></script><script src="app.js"></script><script src="profile.js"></script>
 </body>
 </html>

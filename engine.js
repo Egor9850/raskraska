@@ -21,6 +21,23 @@ const dist = (A, i, B, j) => { const l = A[i] - B[j], a = A[i + 1] - B[j + 1], b
 
 function toLab(d, n) { const L = new Float32Array(n * 3); for (let i = 0; i < n; i++) rgb2lab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], L, i * 3); return L; }
 
+/* ---------- цветовые стили: меняют краски ещё до подбора палитры ---------- */
+const ramp = (...st) => { const P = st.map(([l, c]) => { const o = [0, 0, 0]; rgb2lab(parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4), 16), o, 0); return [l, o]; });
+  return (L, a, b) => { let i = 1; while (i < P.length - 1 && L > P[i][0]) i++; const [l0, A] = P[i - 1], [l1, B] = P[i], t = Math.max(0, Math.min(1, (L - l0) / (l1 - l0))), k = .22; return [A[0] + (B[0] - A[0]) * t, (A[1] + (B[1] - A[1]) * t) + a * k, (A[2] + (B[2] - A[2]) * t) + b * k]; }; };
+const STYLES = {
+  asis: null,
+  bright: (L, a, b) => [Math.max(0, Math.min(100, 52 + (L - 50) * 1.12)), a * 1.45, b * 1.45],
+  pastel: (L, a, b) => [60 + L * .38, a * .6, b * .6],
+  neon: (L, a, b) => { const c = Math.hypot(a, b), k = c > 8 ? 1.9 : 1; return [L > 60 ? Math.min(96, L * 1.05) : L * L / 60, a * k + (c > 8 ? 0 : 6), b * k - (c > 8 ? 0 : 14)]; },
+  retro: (L, a, b) => [10 + L * .84, a * .62 + 5, b * .62 + 17],
+  night: (L, a, b) => [4 + L * .62, a * .7 + 4, b * .55 - 22],
+  sunset: ramp([0, '1d0f3c'], [30, '7a1f6b'], [55, 'e8486a'], [78, 'ff9b4a'], [100, 'ffeaa0']),
+  ocean: ramp([0, '04162e'], [35, '0b4f7a'], [62, '1fa3a8'], [84, '8fe0c4'], [100, 'fbf6dc']),
+  forest: ramp([0, '10201a'], [35, '2f5d3a'], [62, '86a63f'], [84, 'e3c765'], [100, 'fff6d8']),
+  bw: L => [L, 0, 0],
+};
+function restyle(L, id) { const f = STYLES[id]; if (f) for (let i = 0; i < L.length; i += 3) { const o = f(L[i], L[i + 1], L[i + 2]); L[i] = o[0]; L[i + 1] = o[1]; L[i + 2] = o[2]; } return L; }
+
 /* Уменьшение усреднением: одна клетка = средний цвет своего куска */
 function shrink(src, w, h, W, H) {
   const out = new Uint8ClampedArray(W * H * 4);
@@ -94,7 +111,7 @@ const isPaper = c => Math.min(...c) >= 244;   // белый фон красит�
 /* ---------- режим «квадратики» ---------- */
 function makePixels(src, w, h, o) {
   const s = o.cells / Math.max(w, h), W = Math.max(4, Math.round(w * s)), H = Math.max(4, Math.round(h * s));
-  const n = W * H, L = toLab(shrink(src, w, h, W, H), n), C = palette(L, n, o.colors), K = C.length / 3;
+  const n = W * H, L = restyle(toLab(shrink(src, w, h, W, H), n), o.style), C = palette(L, n, o.colors), K = C.length / 3;
   const col = new Uint8Array(n); for (let i = 0; i < n; i++) col[i] = near(L, i * 3, C, K);
   const { map, pal } = finishPalette(C, col); for (let i = 0; i < n; i++) col[i] = map[col[i]];
   const pre = new Uint8Array(n), st = [];
@@ -153,7 +170,7 @@ function mergeSmall(id, w, h, area, color, C, minA, minR) {
   };
   const best = a => { let r = -1, s = 1e18; const ca = color[a] * 3; for (const [k, len] of nb[a]) { const v = (Math.sqrt(dist(C, ca, C, color[k] * 3)) + 6) / Math.sqrt(len); if (v < s) { s = v; r = k; } } return r; };
   const small = a => {
-    if (rad[a] < minR && area[a] < minA * 4) return true;
+    if (rad[a] < 1.3 || (rad[a] < minR && area[a] < minA * 4)) return true;   // ниточку пальцем не закрасить
     if (area[a] >= minA) return false;
     if (area[a] < minA * .3) return true;
     let c = 1e9; for (const k of nb[a].keys()) c = Math.min(c, dist(C, color[a] * 3, C, color[k] * 3));
@@ -172,7 +189,7 @@ function mergeSmall(id, w, h, area, color, C, minA, minR) {
 }
 function makeRegions(src, w, h, o) {
   const s = Math.min(1, o.size / Math.max(w, h)), W = Math.max(16, Math.round(w * s)), H = Math.max(16, Math.round(h * s)), n = W * H;
-  let L = toLab(shrink(src, w, h, W, H), n);
+  let L = restyle(toLab(shrink(src, w, h, W, H), n), o.style);
   L = bilateral(L, W, H, 2, o.smooth); L = bilateral(L, W, H, 2, o.smooth);
   const C = palette(L, n, o.colors), K = C.length / 3;
   let lab = new Uint8Array(n); for (let i = 0; i < n; i++) lab[i] = near(L, i * 3, C, K);
@@ -184,9 +201,52 @@ function makeRegions(src, w, h, o) {
   return { mode: 'rg', w: W, h: H, labels: Uint16Array.from(c.id), colorOf, pal, pre };
 }
 
+/* ---------- соты, треугольники, витраж: область задаёт узор, а не картинка ---------- */
+function gridLabels(kind, W, H, s) {
+  const key = new Float64Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let a, b; const X = x + .5, Y = y + .5;
+    if (kind === 'hex') { const q = (Math.sqrt(3) / 3 * X - Y / 3) / s, r = 2 / 3 * Y / s, t = -q - r; a = Math.round(q); b = Math.round(r); const c = Math.round(t), da = Math.abs(a - q), dbb = Math.abs(b - r), dc = Math.abs(c - t); if (da > dbb && da > dc) a = -b - c; else if (dbb > dc) b = -a - c; }
+    else { const hh = s * Math.sqrt(3) / 2; b = Math.floor(Y / hh); const fy = Y / hh - b, u = X / (s / 2), i = Math.floor(u), fx = u - i; a = i + ((i + b) & 1 ? fx > fy : fx > 1 - fy); }
+    key[y * W + x] = (a + 4096) * 8192 + b + 4096; }
+  return key;
+}
+function glassLabels(L, W, H, count) {          // витраж: где больше деталей, там стёклышки мельче
+  const n = W * H, dens = new Float32Array(n); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let mean = 0; for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const i = y * W + x, e = Math.sqrt(dist(L, (i - 2) * 3, L, (i + 2) * 3) + dist(L, (i - 2 * W) * 3, L, (i + 2 * W) * 3)); dens[i] = Math.min(40, e); mean += dens[i]; }
+  mean = mean / n + .5; for (let i = 0; i < n; i++) dens[i] = .35 + Math.min(4, dens[i] / mean);
+  const K = count, sx = new Float32Array(K), sy = new Float32Array(K);
+  for (let k = 0; k < K; k++) { let x, y, t = 0; do { x = rnd() * W; y = rnd() * H; } while (dens[(y | 0) * W + (x | 0)] < rnd() * 4.35 && ++t < 40); sx[k] = x; sy[k] = y; }
+  const id = new Int32Array(n);
+  const flood = () => { id.fill(-1); for (let k = 0; k < K; k++) id[Math.min(H - 1, sy[k] | 0) * W + Math.min(W - 1, sx[k] | 0)] = k;
+    let st = 1; while (st * 2 < Math.max(W, H)) st *= 2;
+    for (const step of [...Array(Math.log2(st) + 1).keys()].map(i => st >> i).concat(1)) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let b = id[i], bd = b < 0 ? 1e18 : (x + .5 - sx[b]) ** 2 + (y + .5 - sy[b]) ** 2;
+      for (let j = -1; j <= 1; j++) { const Y = y + j * step; if (Y < 0 || Y >= H) continue; for (let t = -1; t <= 1; t++) { const X = x + t * step; if (X < 0 || X >= W) continue; const c = id[Y * W + X]; if (c < 0 || c === b) continue; const d = (x + .5 - sx[c]) ** 2 + (y + .5 - sy[c]) ** 2; if (d < bd) { bd = d; b = c; } } } id[i] = b; } };
+  for (let it = 0; it < 4; it++) { flood(); if (it === 3) break; const m = new Float64Array(K * 3); for (let i = 0; i < n; i++) { const k = id[i] * 3, d = dens[i]; m[k] += (i % W + .5) * d; m[k + 1] += ((i / W | 0) + .5) * d; m[k + 2] += d; } for (let k = 0; k < K; k++) if (m[k * 3 + 2]) { sx[k] = m[k * 3] / m[k * 3 + 2]; sy[k] = m[k * 3 + 1] / m[k * 3 + 2]; } }
+  return id;
+}
+function makeShapes(src, w, h, o) {
+  const s = o.size / Math.max(w, h), W = Math.max(16, Math.round(w * s)), H = Math.max(16, Math.round(h * s)), n = W * H, L = restyle(toLab(shrink(src, w, h, W, H), n), o.style);
+  const raw = o.kind === 'glass' ? glassLabels(L, W, H, Math.max(12, Math.round(o.cells * o.cells * Math.min(W, H) / Math.max(W, H) * 1.2))) : gridLabels(o.kind, W, H, o.kind === 'hex' ? o.size / o.cells / Math.sqrt(3) : o.size / o.cells * 1.5);
+  const ids = new Map(), id = new Int32Array(n), area = []; for (let i = 0; i < n; i++) { let k = ids.get(raw[i]); if (k === undefined) { ids.set(raw[i], k = area.length); area.push(0); } id[i] = k; area[k]++; }
+  // обрезки по краям отдаём соседям: крошечный уголок красить неинтересно
+  const mid = [...area].sort((a, b) => a - b)[area.length >> 1], tiny = area.map(a => a < mid * .3), into = new Map();
+  if (o.kind !== 'glass') { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; for (const j of [x < W - 1 ? i + 1 : i, y < H - 1 ? i + W : i]) for (const [a, b] of [[id[i], id[j]], [id[j], id[i]]]) if (a !== b && tiny[a] && !tiny[b]) { if (!into.has(a)) into.set(a, new Map()); const m = into.get(a); m.set(b, (m.get(b) || 0) + 1); } }
+    for (const [a, m] of into) into.set(a, [...m].sort((p, q) => q[1] - p[1])[0][0]); }
+  const re = new Int32Array(area.length).fill(-1); let m = 0; for (let i = 0; i < n; i++) { const k = into.get(id[i]) ?? id[i]; if (re[k] < 0) re[k] = m++; id[i] = re[k]; }
+  // цвет клетки = главный цвет внутри неё (не средний: среднее даёт грязь)
+  const C = palette(L, n, o.colors), K = C.length / 3, votes = new Uint32Array(m * K), col = new Uint8Array(m);
+  for (let i = 0; i < n; i++) if ((i + (i / W | 0)) & 1) votes[id[i] * K + near(L, i * 3, C, K)]++;
+  for (let k = 0; k < m; k++) { let b = 0; for (let c = 1; c < K; c++) if (votes[k * K + c] > votes[k * K + b]) b = c; col[k] = b; }
+  const { map, pal } = finishPalette(C, col); for (let k = 0; k < m; k++) col[k] = map[col[k]];
+  const pre = new Uint8Array(m), nb = Array.from({ length: m }, () => new Set()), st = [], push = k => { if (!pre[k] && isPaper(pal[col[k]])) { pre[k] = 1; st.push(k); } };
+  for (let i = 0; i < n; i++) { const x = i % W; if (x < W - 1 && id[i] !== id[i + 1]) { nb[id[i]].add(id[i + 1]); nb[id[i + 1]].add(id[i]); } if (i < n - W && id[i] !== id[i + W]) { nb[id[i]].add(id[i + W]); nb[id[i + W]].add(id[i]); } if (!x || x === W - 1 || i < W || i >= n - W) push(id[i]); }
+  while (st.length) for (const k of nb[st.pop()]) push(k);
+  return { mode: 'rg', kind: o.kind, w: W, h: H, labels: Uint16Array.from(id), colorOf: col, pal, pre };
+}
+
 /* ---------- контуры ----------
    Граница двух областей хранится один раз, поэтому после сглаживания между ними нет щелей. */
-function outlines(lab, w, h, nReg) {
+function outlines(lab, w, h, nReg, tol = .12) {
   const V = w + 1, at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : lab[y * w + x];
   // ребро вправо из узла (x,y): между клетками (x,y-1) и (x,y); ребро вниз: между (x-1,y) и (x,y)
   const hE = (x, y) => x >= 0 && x < w && at(x, y - 1) !== at(x, y), vE = (x, y) => y >= 0 && y < h && at(x - 1, y) !== at(x, y);
@@ -206,7 +266,7 @@ function outlines(lab, w, h, nReg) {
       if (hE(x, y) && !usedH[y * V + x]) d = 0; else if (vE(x, y) && !usedV[y * V + x]) d = 1;
       else if (hE(x - 1, y) && !usedH[y * V + x - 1]) d = 2; else if (vE(x, y - 1) && !usedV[(y - 1) * V + x]) d = 3; else break;
     }
-    const ch = { p: smooth(pts, w, h), a: sy * V + sx, b: y * V + x };
+    const ch = { p: smooth(pts, w, h, tol), a: sy * V + sx, b: y * V + x };
     if (a >= 0) chains[a].push(ch); if (b >= 0) chains[b].push(ch);
   }
   for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) { const g = deg(x, y); if (g === 0 || g === 2) continue;
@@ -215,7 +275,7 @@ function outlines(lab, w, h, nReg) {
   for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) if (hE(x, y) && !usedH[y * V + x]) walk(x, y, 0);
   return chains.map(link);
 }
-function smooth(p, w, h) {
+function smooth(p, w, h, tol) {
   const n = p.length / 2, closed = p[0] === p[n * 2 - 2] && p[1] === p[n * 2 - 1];
   if (n < 3) return Float32Array.from(p);
   let a = Float32Array.from(p), b = new Float32Array(p.length);
@@ -233,7 +293,7 @@ function smooth(p, w, h) {
   const keep = [0], stack = [[0, n - 1]], ok = new Uint8Array(n); ok[0] = ok[n - 1] = 1;
   if (closed) { const mid = n >> 1; ok[mid] = 1; stack.length = 0; stack.push([0, mid], [mid, n - 1]); }
   while (stack.length) { const [s, e] = stack.pop(); if (e - s < 2) continue;
-    const x0 = a[s * 2], y0 = a[s * 2 + 1], dx = a[e * 2] - x0, dy = a[e * 2 + 1] - y0, l = Math.hypot(dx, dy) || 1; let bd = .12, bi = -1;
+    const x0 = a[s * 2], y0 = a[s * 2 + 1], dx = a[e * 2] - x0, dy = a[e * 2 + 1] - y0, l = Math.hypot(dx, dy) || 1; let bd = tol, bi = -1;
     for (let i = s + 1; i < e; i++) { const d = Math.abs((a[i * 2] - x0) * dy - (a[i * 2 + 1] - y0) * dx) / l; if (d > bd) { bd = d; bi = i; } }
     if (bi > 0) { ok[bi] = 1; stack.push([s, bi], [bi, e]); } }
   let out = []; for (let i = 0; i < n; i++) if (ok[i]) out.push(a[i * 2], a[i * 2 + 1]);
@@ -272,17 +332,18 @@ const mix = (a, b, t) => a + (b - a) * t, geo = (a, b, t) => a * Math.pow(b / a,
 function options(mode, colors, detail) {
   const t = detail / 100;
   if (mode === 'px') return { colors, cells: Math.round(geo(20, 150, t)) };
+  if (mode !== 'rg') return { colors, kind: mode, cells: Math.round(geo(9, 46, t)), size: Math.round(mix(800, 1100, t)) };
   return { colors, size: Math.round(mix(700, 1100, t)), smooth: mix(13, 5, t), clean: t < .75 ? 2 : 1, minArea: geo(.005, .000045, t), minR: mix(5, 2.1, t) };
 }
 const LEVELS = [
   { name: 'Очень легко', colors: 7, detail: 0 }, { name: 'Легко', colors: 12, detail: 25 }, { name: 'Средне', colors: 20, detail: 50 },
   { name: 'Сложно', colors: 34, detail: 75 }, { name: 'Мастер', colors: 55, detail: 100 }];
-const make = (src, w, h, mode, colors, detail) => (mode === 'px' ? makePixels : makeRegions)(src, w, h, options(mode, colors, detail));
+const make = (src, w, h, mode, colors, detail, style = 'asis') => { const o = options(mode, colors, detail); o.style = style; const r = (mode === 'px' ? makePixels : mode === 'rg' ? makeRegions : makeShapes)(src, w, h, o); r.kind ||= mode; r.style = style; return r; };
 
-G.Engine = { make, outlines, spots, options, LEVELS };
+G.Engine = { make, outlines, spots, options, LEVELS, STYLES, restyle, toLab, lab2rgb };
 if (typeof module !== 'undefined') module.exports = G.Engine;
 if (typeof WorkerGlobalScope !== 'undefined' && G instanceof WorkerGlobalScope) G.onmessage = e => {
   const m = e.data;
-  try { G.postMessage({ job: m.job, res: make(m.data, m.w, m.h, m.mode, m.colors, m.detail) }); } catch (x) { G.postMessage({ job: m.job, err: String(x) }); }
+  try { G.postMessage({ job: m.job, res: make(m.data, m.w, m.h, m.mode, m.colors, m.detail, m.style) }); } catch (x) { G.postMessage({ job: m.job, err: String(x) }); }
 };
 })(typeof self !== 'undefined' ? self : globalThis);
