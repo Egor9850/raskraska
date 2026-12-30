@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Разукрашка: раскраска по номерам</title>
+<meta name="description" content="Раскраска по номерам из любой картинки: по квадратикам или обычная, пять уровней сложности.">
+<meta name="theme-color" content="#2a2233">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Разукрашка">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="stylesheet" href="style.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('raskraska.theme')||'dark'}catch(e){}</script>
+</head>
+<body>
+<main id="home" class="scr">
+  <header><h1 id="logo" aria-label="Разукрашка"></h1><button class="ib" id="bTheme" aria-label="Светлая или тёмная тема"></button></header>
+  <button id="bUp"><span class="upi"></span><span><b>Своя картинка</b><small>Выбери фото, перетащи файл или вставь Ctrl+V</small></span></button>
+  <input type="file" id="file" accept="image/*" hidden>
+  <section id="mine" hidden><h2>Мои раскраски</h2><div class="grid" id="mineG"></div></section>
+  <section><h2>Готовые картинки</h2><div class="chips" id="cats"></div><div class="grid" id="picsG"></div></section>
+</main>
+
+<main id="setup" class="scr" hidden>
+  <div class="bar"><button class="ib" data-back aria-label="Назад"></button><b>Новая раскраска</b></div>
+  <div class="two">
+    <div id="pvBox"><canvas id="pv" aria-label="Как будет выглядеть раскраска"></canvas><div id="pvLoad"><i></i></div></div>
+    <div class="opts">
+      <h2>Вид</h2>
+      <div class="seg" id="modes"><button data-m="rg">Обычная</button><button data-m="px">По квадратикам</button></div>
+      <h2>Сложность</h2>
+      <div class="lv" id="levels"></div>
+      <label class="rng"><span>Цвета <b id="vC"></b></span><input type="range" id="rC" min="4" max="60"></label>
+      <label class="rng"><span>Мелкие детали <b id="vD"></b></span><input type="range" id="rD" min="0" max="100"></label>
+      <p id="stat" role="status"></p>
+      <button class="go" id="bGo" disabled>Раскрашивать</button>
+    </div>
+  </div>
+</main>
+
+<main id="paint" hidden>
+  <div class="bar"><button class="ib" data-back aria-label="Назад"></button><div id="prog"><i></i><span></span></div><button class="ib" id="bEye" aria-label="Показать готовую картинку, пока держишь"></button></div>
+  <div id="stage"><canvas id="cv"></canvas>
+    <div id="tools"><button class="ib" id="bHint" aria-label="Найти, где осталось"></button><button class="ib" id="bBrush" aria-label="Широкая кисть"></button><button class="ib" id="bFit" aria-label="Показать целиком"></button></div>
+  </div>
+  <div id="pal" role="listbox" aria-label="Краски"></div>
+</main>
+
+<div id="sheet" hidden><div class="card" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<script src="engine.js"></script><script src="pics.js"></script><script src="app.js"></script>
+</body>
+</html>
